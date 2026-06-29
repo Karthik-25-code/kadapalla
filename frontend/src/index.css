@@ -1,0 +1,42 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-indigo-500/30 selection:text-indigo-200 antialiased;
+  }
+}
+
+/* Custom scrollbar for premium aesthetics */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-slate-900;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-slate-800 rounded hover:bg-slate-700 transition-colors;
+}
+
+/* Custom styles for diff viewer override to match dark mode theme */
+.diff-viewer-container .diff-gutter {
+  @apply bg-slate-900 border-slate-800 text-slate-500 !important;
+}
+.diff-viewer-container .diff-line {
+  @apply border-slate-800 !important;
+}
+.diff-viewer-container .diff-text {
+  @apply text-slate-300 font-mono text-sm !important;
+}
+.diff-viewer-container .diff-code-edit {
+  @apply bg-green-950/40 text-green-300 !important;
+}
+.diff-viewer-container .diff-code-delete {
+  @apply bg-red-950/40 text-red-300 !important;
+}

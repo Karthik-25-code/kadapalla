@@ -1,0 +1,124 @@
+import React, { useState, useEffect } from 'react';
+import Header from './components/Header';
+import GeneralContributionsPage from './pages/GeneralContributionsPage';
+import ContributionForm from './pages/ContributionForm';
+import AdminDashboard from './pages/AdminDashboard';
+import { Layers } from 'lucide-react';
+import api from './api';
+
+export default function App() {
+  const [users, setUsers] = useState([]);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [activeTab, setActiveTab] = useState('general');
+  const [editTarget, setEditTarget] = useState(null);
+  
+  // A simple counter to trigger page updates across tabs (e.g., when a request gets resolved)
+  const [fetchTrigger, setFetchTrigger] = useState(0);
+
+  // Status flags
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Fetch users on initialization
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const res = await api.get('/api/users');
+        const data = res.data;
+        setUsers(data);
+        if (data.length > 0) {
+          // Set default user as the first intern
+          const defaultUser = data.find(u => u.role === 'intern') || data[0];
+          setCurrentUser(defaultUser);
+        }
+      } catch (err) {
+        console.error('Failed to load users:', err);
+        setError(`Server is not responding. Please make sure the backend is running at ${import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'}`);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchUsers();
+  }, []);
+
+  const handleEditContribution = (contribution) => {
+    setEditTarget(contribution);
+    setActiveTab('submit');
+  };
+
+  return (
+    <div className="flex flex-col min-h-screen bg-slate-950 text-slate-100 font-sans">
+      
+      {/* Header and User Switcher */}
+      <Header
+        users={users}
+        currentUser={currentUser}
+        setCurrentUser={setCurrentUser}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+      />
+
+      {/* Main Content Area */}
+      <main className="flex-grow max-w-7xl w-full mx-auto px-6 py-8">
+        
+        {loading ? (
+          <div className="flex flex-col items-center justify-center h-80 space-y-4">
+            <div className="relative flex items-center justify-center">
+              <div className="w-12 h-12 rounded-full border-t-2 border-r-2 border-indigo-500 animate-spin"></div>
+              <Layers className="h-5 w-5 text-indigo-400 absolute" />
+            </div>
+            <p className="text-slate-400 text-sm font-semibold animate-pulse">
+              Authenticating & Loading Database Seeds...
+            </p>
+          </div>
+        ) : error ? (
+          <div className="max-w-xl mx-auto my-12 bg-red-500/10 border border-red-500/20 p-6 rounded-2xl text-center space-y-4">
+            <span className="text-3xl">🔌</span>
+            <h3 className="text-xl font-bold text-white">Backend Connection Offline</h3>
+            <p className="text-slate-400 text-sm">
+              We couldn't connect to the backend server at <code className="text-indigo-400 bg-indigo-500/5 px-1.5 py-0.5 rounded font-mono">{import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'}</code>.
+            </p>
+            <p className="text-xs text-slate-500">
+              Ensure you have run <code className="bg-slate-900 border border-slate-800 px-1.5 py-0.5 rounded font-mono">npm run dev</code> or <code className="bg-slate-900 border border-slate-800 px-1.5 py-0.5 rounded font-mono">node server.js</code> inside the <code className="font-mono">backend</code> directory, and MongoDB is running.
+            </p>
+            <button
+              onClick={() => window.location.reload()}
+              className="bg-indigo-600 hover:bg-indigo-500 font-semibold px-4 py-2.5 rounded-xl text-xs transition duration-200"
+            >
+              Retry Connection
+            </button>
+          </div>
+        ) : (
+          <div className="animate-fadeIn">
+            {activeTab === 'general' && (
+              <GeneralContributionsPage 
+                onEditContribution={handleEditContribution} 
+                fetchTrigger={fetchTrigger}
+              />
+            )}
+            {activeTab === 'submit' && (
+              <ContributionForm
+                currentUser={currentUser}
+                editTarget={editTarget}
+                clearEditTarget={() => setEditTarget(null)}
+                setActiveTab={setActiveTab}
+              />
+            )}
+            {activeTab === 'admin' && (
+              <AdminDashboard
+                currentUser={currentUser}
+                onResolutionSuccess={() => setFetchTrigger(prev => prev + 1)}
+              />
+            )}
+          </div>
+        )}
+
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t border-slate-900 py-6 text-center text-xs text-slate-600 mt-12 bg-slate-950/40">
+        <p>© 2026 Kadapalla Contributions System. Developed by Antigravity AI.</p>
+      </footer>
+    </div>
+  );
+}
