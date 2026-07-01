@@ -1,7 +1,7 @@
 import React from 'react';
-import { Layers, User, Users, ShieldAlert, Award, FileText } from 'lucide-react';
+import { Layers, User, Users, ShieldAlert, Award, FileText, LogOut } from 'lucide-react';
 
-export default function Header({ users, currentUser, setCurrentUser, activeTab, setActiveTab }) {
+export default function Header({ currentUser, onLogout, activeTab, setActiveTab }) {
   return (
     <header className="sticky top-0 z-50 backdrop-blur-md bg-slate-900/80 border-b border-slate-800 px-6 py-4">
       <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -44,53 +44,51 @@ export default function Header({ users, currentUser, setCurrentUser, activeTab, 
             <span>Intern Workspace</span>
           </button>
 
-          <button
-            onClick={() => setActiveTab('admin')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${
-              activeTab === 'admin'
-                ? 'bg-slate-800 text-white shadow-md border border-slate-700/50'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/50'
-            }`}
-          >
-            <ShieldAlert className="h-4 w-4" />
-            <span>Admin Review Panel</span>
-          </button>
+          {currentUser?.role === 'admin' && (
+            <button
+              onClick={() => setActiveTab('admin')}
+              className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${
+                activeTab === 'admin'
+                  ? 'bg-slate-800 text-white shadow-md border border-slate-700/50'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/50'
+              }`}
+            >
+              <ShieldAlert className="h-4 w-4" />
+              <span>Admin Review Panel</span>
+            </button>
+          )}
         </nav>
 
-        {/* User Switcher */}
-        <div className="flex items-center space-x-3 bg-slate-950/40 border border-slate-800/80 px-3 py-1.5 rounded-xl">
-          <div className="flex items-center space-x-2">
+        {/* User Profile and Sign Out */}
+        <div className="flex items-center space-x-4 bg-slate-950/40 border border-slate-800/80 px-4 py-2 rounded-2xl">
+          <div className="flex items-center space-x-2.5">
             {currentUser?.role === 'admin' ? (
-              <div className="bg-amber-500/10 text-amber-400 p-1.5 rounded-lg border border-amber-500/20">
-                <Award className="h-4 w-4" />
+              <div className="bg-amber-500/10 text-amber-400 p-2 rounded-xl border border-amber-500/20 shadow-md">
+                <Award className="h-4.5 w-4.5" />
               </div>
             ) : (
-              <div className="bg-indigo-500/10 text-indigo-400 p-1.5 rounded-lg border border-indigo-500/20">
-                <User className="h-4 w-4" />
+              <div className="bg-indigo-500/10 text-indigo-400 p-2 rounded-xl border border-indigo-500/20 shadow-md">
+                <User className="h-4.5 w-4.5" />
               </div>
             )}
             <div className="text-left hidden sm:block">
-              <div className="text-xs text-slate-400">Acting As</div>
-              <div className="text-xs font-bold text-slate-200 truncate max-w-[120px]">
-                {currentUser ? currentUser.name : 'Loading...'}
+              <div className="text-[10px] uppercase font-extrabold tracking-wider text-slate-500">
+                Logged In As
+              </div>
+              <div className="text-xs font-bold text-slate-200 max-w-[140px] truncate">
+                {currentUser ? currentUser.name : 'Guest User'}
               </div>
             </div>
           </div>
           
-          <select
-            value={currentUser?._id || ''}
-            onChange={(e) => {
-              const selected = users.find(u => u._id === e.target.value);
-              if (selected) setCurrentUser(selected);
-            }}
-            className="bg-slate-900 border border-slate-700 text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-200 cursor-pointer"
+          <button
+            onClick={onLogout}
+            className="bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 hover:border-red-500/40 text-red-400 hover:text-red-300 p-2 rounded-xl text-xs font-bold transition duration-200 flex items-center justify-center gap-1.5 shrink-0 shadow-lg shadow-red-500/5 active:scale-95"
+            title="Sign Out"
           >
-            {users.map((user) => (
-              <option key={user._id} value={user._id}>
-                {user.role === 'admin' ? '🛡️ Admin: ' : '💻 Intern: '} {user.name.split(' ')[0]}
-              </option>
-            ))}
-          </select>
+            <LogOut className="h-4.5 w-4.5" />
+            <span className="hidden md:inline">Sign Out</span>
+          </button>
         </div>
       </div>
     </header>

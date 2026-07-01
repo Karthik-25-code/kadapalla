@@ -3,11 +3,11 @@ import Header from './components/Header';
 import GeneralContributionsPage from './pages/GeneralContributionsPage';
 import ContributionForm from './pages/ContributionForm';
 import AdminDashboard from './pages/AdminDashboard';
+import LoginPage from './pages/LoginPage';
 import { Layers } from 'lucide-react';
 import api from './api';
 
 export default function App() {
-  const [users, setUsers] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
   const [activeTab, setActiveTab] = useState('general');
   const [editTarget, setEditTarget] = useState(null);
@@ -19,26 +19,33 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Fetch users on initialization
+  // Verify backend connection and load saved token session
   useEffect(() => {
-    const fetchUsers = async () => {
+    const checkAuthAndBackend = async () => {
       try {
-        const res = await api.get('/api/users');
-        const data = res.data;
-        setUsers(data);
-        if (data.length > 0) {
-          // Set default user as the first intern
-          const defaultUser = data.find(u => u.role === 'intern') || data[0];
-          setCurrentUser(defaultUser);
+        // Ping backend first to verify connection
+        await api.get('/api/contributions');
+        
+        const token = localStorage.getItem('token');
+        if (token) {
+          try {
+            const res = await api.get('/api/auth/me');
+            setCurrentUser(res.data);
+          } catch (err) {
+            console.error('Failed to validate session token:', err);
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            setCurrentUser(null);
+          }
         }
       } catch (err) {
-        console.error('Failed to load users:', err);
+        console.error('Failed to connect to backend:', err);
         setError(`Server is not responding. Please make sure the backend is running at ${import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'}`);
       } finally {
         setLoading(false);
       }
     };
-    fetchUsers();
+    checkAuthAndBackend();
   }, []);
 
   const handleEditContribution = (contribution) => {
@@ -46,14 +53,25 @@ export default function App() {
     setActiveTab('submit');
   };
 
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setCurrentUser(null);
+    setActiveTab('general');
+  };
+
+  // Redirect to login page if user is not logged in
+  if (!loading && !currentUser && !error) {
+    return <LoginPage onLoginSuccess={(user) => setCurrentUser(user)} />;
+  }
+
   return (
     <div className="flex flex-col min-h-screen bg-slate-950 text-slate-100 font-sans">
       
       {/* Header and User Switcher */}
       <Header
-        users={users}
         currentUser={currentUser}
-        setCurrentUser={setCurrentUser}
+        onLogout={handleLogout}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
       />
@@ -104,7 +122,7 @@ export default function App() {
                 setActiveTab={setActiveTab}
               />
             )}
-            {activeTab === 'admin' && (
+            {activeTab === 'admin' && currentUser?.role === 'admin' && (
               <AdminDashboard
                 currentUser={currentUser}
                 onResolutionSuccess={() => setFetchTrigger(prev => prev + 1)}

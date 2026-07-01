@@ -10,7 +10,9 @@ import {
   HelpCircle, 
   ChevronRight,
   Eye,
-  Columns
+  Columns,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import api from '../api';
 
@@ -26,6 +28,7 @@ export default function AdminDashboard({ currentUser, onResolutionSuccess }) {
 
   // Viewer options
   const [splitView, setSplitView] = useState(true);
+  const [isMaximized, setIsMaximized] = useState(false);
 
   const fetchPendingRequests = async () => {
     setLoading(true);
@@ -211,29 +214,43 @@ export default function AdminDashboard({ currentUser, onResolutionSuccess }) {
                   </div>
                 </div>
 
-                {/* Diff type toggle */}
-                <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 self-start sm:self-auto text-xs">
+                {/* Diff controls & Maximize */}
+                <div className="flex items-center space-x-2 self-start sm:self-auto">
+                  <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setSplitView(true)}
+                      className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-bold transition ${
+                        splitView 
+                          ? 'bg-slate-800 text-white border border-slate-700/50' 
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <Columns className="h-3.5 w-3.5" />
+                      <span>Split</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSplitView(false)}
+                      className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-bold transition ${
+                        !splitView 
+                          ? 'bg-slate-800 text-white border border-slate-700/50' 
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      <span>Unified</span>
+                    </button>
+                  </div>
+
                   <button
-                    onClick={() => setSplitView(true)}
-                    className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-bold transition ${
-                      splitView 
-                        ? 'bg-slate-800 text-white border border-slate-700/50' 
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
+                    type="button"
+                    onClick={() => setIsMaximized(true)}
+                    className="bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-450 hover:text-white p-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shrink-0 shadow shadow-slate-950/20 active:scale-95"
+                    title="Maximize View"
                   >
-                    <Columns className="h-3.5 w-3.5" />
-                    <span>Split</span>
-                  </button>
-                  <button
-                    onClick={() => setSplitView(false)}
-                    className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-bold transition ${
-                      !splitView 
-                        ? 'bg-slate-800 text-white border border-slate-700/50' 
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                    <span>Unified</span>
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Maximize</span>
                   </button>
                 </div>
               </div>
@@ -251,7 +268,7 @@ export default function AdminDashboard({ currentUser, onResolutionSuccess }) {
                   Revision Review (Original vs Proposed)
                 </span>
                 
-                <div className="border border-slate-800/80 rounded-xl overflow-hidden bg-slate-950/40 p-1 diff-viewer-container">
+                <div className="border border-slate-800/80 rounded-xl overflow-x-auto bg-slate-950/40 p-1 diff-viewer-container">
                   <ReactDiffViewer
                     oldValue={selectedRequest.originalText || ''}
                     newValue={selectedRequest.proposedText}
@@ -321,6 +338,131 @@ export default function AdminDashboard({ currentUser, onResolutionSuccess }) {
         </div>
 
       </div>
+
+      {/* Maximize Fullscreen Overlay */}
+      {isMaximized && selectedRequest && (
+        <div className="fixed inset-0 z-50 bg-slate-950/98 flex flex-col p-6 animate-fadeIn overflow-hidden">
+          {/* Header */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-900 pb-4 mb-4 gap-4 text-left">
+            <div>
+              <div className="flex items-center space-x-2">
+                <span className={`text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-md ${
+                  selectedRequest.type === 'edit'
+                    ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20'
+                    : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                }`}>
+                  {selectedRequest.type}
+                </span>
+                <span className="text-[10px] font-mono text-slate-500">
+                  ID: {selectedRequest._id}
+                </span>
+              </div>
+              <h3 className="text-xl font-bold text-white mt-1">{selectedRequest.title}</h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Submitted by: <span className="font-semibold text-slate-300">{selectedRequest.requestedBy?.name}</span>
+              </p>
+            </div>
+
+            {/* Controls */}
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Diff type toggle */}
+              <div className="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setSplitView(true)}
+                  className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-bold transition ${
+                    splitView 
+                      ? 'bg-slate-800 text-white' 
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Columns className="h-3.5 w-3.5" />
+                  <span>Split</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSplitView(false)}
+                  className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-bold transition ${
+                    !splitView 
+                      ? 'bg-slate-800 text-white' 
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>Unified</span>
+                </button>
+              </div>
+
+              {/* Action Buttons inside maximized overlay */}
+              <div className="flex space-x-2 bg-slate-900/50 p-1 rounded-xl border border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleResolve(selectedRequest._id, 'rejected');
+                    setIsMaximized(false);
+                  }}
+                  disabled={actionLoading}
+                  className="flex items-center space-x-1 px-3 py-1.5 bg-red-950/20 hover:bg-red-950/40 text-red-400 border border-red-500/20 hover:border-red-500/40 rounded-lg text-xs font-bold transition"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  <span>Reject</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleResolve(selectedRequest._id, 'approved');
+                    setIsMaximized(false);
+                  }}
+                  disabled={actionLoading}
+                  className="flex items-center space-x-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition"
+                >
+                  <CheckCircle className="h-3.5 w-3.5" />
+                  <span>Approve & Publish</span>
+                </button>
+              </div>
+
+              {/* Exit Fullscreen */}
+              <button
+                type="button"
+                onClick={() => setIsMaximized(false)}
+                className="bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white p-2 rounded-xl text-xs font-bold border border-slate-800 hover:border-slate-700 transition flex items-center justify-center gap-1.5 shadow-md active:scale-95"
+                title="Exit Fullscreen"
+              >
+                <Minimize2 className="h-4 w-4" />
+                <span>Minimize</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Large Scrollable Diff Content */}
+          <div className="flex-grow overflow-auto border border-slate-900 rounded-2xl bg-slate-950 p-1 diff-viewer-container max-w-full">
+            <ReactDiffViewer
+              oldValue={selectedRequest.originalText || ''}
+              newValue={selectedRequest.proposedText}
+              splitView={splitView}
+              leftTitle={selectedRequest.type === 'edit' ? 'Live Current Version' : 'Original Draft (Empty)'}
+              rightTitle="Proposed Revisions"
+              useDarkTheme={true}
+              styles={{
+                variables: {
+                  dark: {
+                    diffViewerBackground: '#090d16',
+                    addedBackground: '#064e3b50',
+                    addedColor: '#34d399',
+                    removedBackground: '#7f1d1d50',
+                    removedColor: '#f87171',
+                    wordAddedBackground: '#065f46a0',
+                    wordRemovedBackground: '#991b1ba0',
+                  }
+                },
+                line: {
+                  padding: '8px 12px',
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

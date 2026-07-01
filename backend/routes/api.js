@@ -1,20 +1,56 @@
 const express = require('express');
 const router = express.Router();
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const auth = require('../middleware/auth');
 const User = require('../models/User');
 const Contribution = require('../models/Contribution');
 const VerificationRequest = require('../models/VerificationRequest');
 
-// 1. GET /api/users - Fetch or seed mock users for testing
+// 1. POST /api/auth/login - User login
+router.post('/auth/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required' });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase().trim() });
+    if (!user) {
+      return res.status(400).json({ error: 'Invalid email or password' });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ error: 'Invalid email or password' });
+    }
+
+    const JWT_SECRET = process.env.JWT_SECRET || 'jwt_secret_key_123';
+    const token = jwt.sign({ id: user._id, role: user.role }, JWT_SECRET, { expiresIn: '1d' });
+
+    res.json({
+      token,
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 2. GET /api/auth/me - Get current user profile
+router.get('/auth/me', auth, async (req, res) => {
+  res.json(req.user);
+});
+
+// 3. GET /api/users - Fetch mock users for login screen
 router.get('/users', async (req, res) => {
   try {
-    let users = await User.find();
-    if (users.length === 0) {
-      users = await User.insertMany([
-        { name: 'Alice Smith (Intern)', role: 'intern' },
-        { name: 'Bob Jones (Intern)', role: 'intern' },
-        { name: 'Admin Charlie', role: 'admin' },
-      ]);
-    }
+    const users = await User.find().select('-password');
     res.json(users);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -33,23 +69,18 @@ router.get('/contributions', async (req, res) => {
   }
 });
 
-// 3. POST /api/verify/request - Submit a new or edit verification request
-router.post('/verify/request', async (req, res) => {
+// 4. POST /api/verify/request - Submit a new or edit verification request
+router.post('/verify/request', auth, async (req, res) => {
   try {
-    const { title, proposedText, contributionId, requestedBy, type } = req.body;
+    const { title, proposedText, contributionId, type } = req.body;
+    const requestedBy = req.user._id;
 
-    if (!title || !proposedText || !requestedBy || !type) {
+    if (!title || !proposedText || !type) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
     if (!['new', 'edit'].includes(type)) {
       return res.status(400).json({ error: 'Invalid request type' });
-    }
-
-    // Verify user exists and is an intern (or admin, but usually intern/employee)
-    const user = await User.findById(requestedBy);
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
     }
 
     let originalText = '';
@@ -91,9 +122,13 @@ router.post('/verify/request', async (req, res) => {
   }
 });
 
-// 4. GET /api/admin/requests - Fetches all pending requests for the admin
-router.get('/admin/requests', async (req, res) => {
+// 5. GET /api/admin/requests - Fetches all pending requests for the admin
+router.get('/admin/requests', auth, async (req, res) => {
   try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Access denied. Admin access only.' });
+    }
+
     const requests = await VerificationRequest.find({ status: 'pending' })
       .populate('requestedBy', 'name role')
       .populate('contributionId', 'title content lastUpdatedBy')
@@ -104,24 +139,19 @@ router.get('/admin/requests', async (req, res) => {
   }
 });
 
-// 5. PATCH /api/admin/requests/:id/resolve - Admin resolve action (approve/reject)
-router.patch('/admin/requests/:id/resolve', async (req, res) => {
+// 6. PATCH /api/admin/requests/:id/resolve - Admin resolve action (approve/reject)
+router.patch('/admin/requests/:id/resolve', auth, async (req, res) => {
   try {
     const { id } = req.params;
-    const { status, resolverId } = req.body; // resolverId would be the admin user resolving it
+    const { status } = req.body;
+    const resolverId = req.user._id;
+
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Only admins can resolve requests' });
+    }
 
     if (!['approved', 'rejected'].includes(status)) {
       return res.status(400).json({ error: 'Status must be approved or rejected' });
-    }
-
-    if (!resolverId) {
-      return res.status(400).json({ error: 'Resolver ID (Admin user) is required' });
-    }
-
-    // Verify resolver is an admin
-    const resolver = await User.findById(resolverId);
-    if (!resolver || resolver.role !== 'admin') {
-      return res.status(403).json({ error: 'Only admins can resolve requests' });
     }
 
     const verificationRequest = await VerificationRequest.findById(id);
