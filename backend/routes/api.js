@@ -69,6 +69,56 @@ router.get('/contributions', async (req, res) => {
   }
 });
 
+// GET /api/interns/:username - Fetch public profile, contributions, and verification requests for a specific intern
+router.get('/interns/:username', async (req, res) => {
+  try {
+    const { username } = req.params;
+    if (!username) {
+      return res.status(400).json({ error: 'Username parameter is required' });
+    }
+
+    // Find the user by comparing normalized names case-insensitively
+    const users = await User.find().select('-password');
+    const targetUser = users.find(u => {
+      const normalizedDBName = u.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const normalizedParam = username.toLowerCase().replace(/[^a-z0-9]/g, '');
+      return normalizedDBName === normalizedParam;
+    }) || users.find(u => {
+      const normalizedDBName = u.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const normalizedParam = username.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const strippedDBName = normalizedDBName.replace('intern', '');
+      return strippedDBName === normalizedParam || strippedDBName.startsWith(normalizedParam) || strippedDBName.includes(normalizedParam);
+    }) || users.find(u => {
+      const normalizedDBName = u.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const normalizedParam = username.toLowerCase().replace(/[^a-z0-9]/g, '');
+      return normalizedDBName.startsWith(normalizedParam) || normalizedDBName.includes(normalizedParam);
+    });
+
+    if (!targetUser) {
+      return res.status(404).json({ error: `Intern profile not found for '${username}'` });
+    }
+
+    // Fetch live contributions created/updated by this intern
+    const contributions = await Contribution.find({ lastUpdatedBy: targetUser._id })
+      .populate('lastUpdatedBy', 'name role')
+      .sort({ updatedAt: -1 });
+
+    // Fetch verification requests submitted by this intern
+    const verificationRequests = await VerificationRequest.find({ requestedBy: targetUser._id })
+      .populate('requestedBy', 'name role')
+      .populate('contributionId', 'title content')
+      .sort({ createdAt: -1 });
+
+    res.json({
+      user: targetUser,
+      contributions,
+      verificationRequests
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // 4. POST /api/verify/request - Submit a new or edit verification request
 router.post('/verify/request', auth, async (req, res) => {
   try {
@@ -93,6 +143,12 @@ router.post('/verify/request', auth, async (req, res) => {
       if (!contribution) {
         return res.status(404).json({ error: 'Original contribution not found' });
       }
+      
+      // Enforce: User can only edit their own contributions (unless they are admin)
+      if (contribution.lastUpdatedBy.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+        return res.status(403).json({ error: 'Access denied. You can only request edits to your own contributions.' });
+      }
+      
       originalText = contribution.content;
     }
 

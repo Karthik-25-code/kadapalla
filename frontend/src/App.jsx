@@ -4,12 +4,14 @@ import GeneralContributionsPage from './pages/GeneralContributionsPage';
 import ContributionForm from './pages/ContributionForm';
 import AdminDashboard from './pages/AdminDashboard';
 import LoginPage from './pages/LoginPage';
+import InternProfilePage from './pages/InternProfilePage';
 import { Layers } from 'lucide-react';
 import api from './api';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [activeTab, setActiveTab] = useState('general');
+  const [internUsername, setInternUsername] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
   
   // A simple counter to trigger page updates across tabs (e.g., when a request gets resolved)
@@ -18,6 +20,53 @@ export default function App() {
   // Status flags
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Custom routing helper to sync url pathnames
+  const navigateTo = (tabName, username = null) => {
+    setActiveTab(tabName);
+    if (tabName === 'intern' && username) {
+      setInternUsername(username);
+      window.history.pushState(null, '', `/interns/${username}`);
+    } else if (tabName === 'general') {
+      setInternUsername(null);
+      window.history.pushState(null, '', '/');
+    } else if (tabName === 'login') {
+      setInternUsername(null);
+      window.history.pushState(null, '', '/login');
+    } else {
+      setInternUsername(null);
+      window.history.pushState(null, '', `/${tabName}`);
+    }
+  };
+
+  // Listen for navigation history popstate events (e.g., browser back/forward buttons)
+  useEffect(() => {
+    const handlePopState = () => {
+      const path = window.location.pathname;
+      if (path.startsWith('/interns/')) {
+        const username = path.split('/')[2];
+        if (username) {
+          setInternUsername(username);
+          setActiveTab('intern');
+        }
+      } else if (path === '/' || path === '') {
+        setInternUsername(null);
+        setActiveTab('general');
+      } else if (path === '/login') {
+        setInternUsername(null);
+        setActiveTab('login');
+      } else {
+        const tab = path.substring(1);
+        setInternUsername(null);
+        setActiveTab(tab);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    handlePopState(); // Trigger initial check on load
+
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // Verify backend connection and load saved token session
   useEffect(() => {
@@ -50,19 +99,28 @@ export default function App() {
 
   const handleEditContribution = (contribution) => {
     setEditTarget(contribution);
-    setActiveTab('submit');
+    navigateTo('submit');
   };
 
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setCurrentUser(null);
-    setActiveTab('general');
+    navigateTo('general');
   };
 
-  // Redirect to login page if user is not logged in
-  if (!loading && !currentUser && !error) {
-    return <LoginPage onLoginSuccess={(user) => setCurrentUser(user)} />;
+  const isInternRoute = activeTab === 'intern' && internUsername;
+
+  // Redirect to login page if user is not logged in and not on a public intern profile
+  if (!loading && !currentUser && !error && !isInternRoute && activeTab !== 'login') {
+    return (
+      <LoginPage 
+        onLoginSuccess={(user) => {
+          setCurrentUser(user);
+          navigateTo('general');
+        }} 
+      />
+    );
   }
 
   return (
@@ -73,7 +131,7 @@ export default function App() {
         currentUser={currentUser}
         onLogout={handleLogout}
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={navigateTo}
       />
 
       {/* Main Content Area */}
@@ -110,6 +168,7 @@ export default function App() {
           <div className="animate-fadeIn">
             {activeTab === 'general' && (
               <GeneralContributionsPage 
+                currentUser={currentUser}
                 onEditContribution={handleEditContribution} 
                 fetchTrigger={fetchTrigger}
               />
@@ -119,13 +178,33 @@ export default function App() {
                 currentUser={currentUser}
                 editTarget={editTarget}
                 clearEditTarget={() => setEditTarget(null)}
-                setActiveTab={setActiveTab}
+                setActiveTab={navigateTo}
               />
             )}
             {activeTab === 'admin' && currentUser?.role === 'admin' && (
               <AdminDashboard
                 currentUser={currentUser}
                 onResolutionSuccess={() => setFetchTrigger(prev => prev + 1)}
+              />
+            )}
+            {activeTab === 'intern' && (
+              <InternProfilePage 
+                currentUser={currentUser}
+                internUsername={internUsername}
+                onEditContribution={handleEditContribution}
+                navigateTo={navigateTo}
+              />
+            )}
+            {activeTab === 'login' && (
+              <LoginPage 
+                onLoginSuccess={(user) => {
+                  setCurrentUser(user);
+                  if (internUsername) {
+                    navigateTo('intern', internUsername);
+                  } else {
+                    navigateTo('general');
+                  }
+                }} 
               />
             )}
           </div>

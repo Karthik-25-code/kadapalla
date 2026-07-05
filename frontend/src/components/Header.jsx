@@ -59,37 +59,47 @@ export default function Header({ currentUser, onLogout, activeTab, setActiveTab 
           )}
         </nav>
 
-        {/* User Profile and Sign Out */}
-        <div className="flex items-center space-x-4 bg-slate-950/40 border border-slate-800/80 px-4 py-2 rounded-2xl">
-          <div className="flex items-center space-x-2.5">
-            {currentUser?.role === 'admin' ? (
-              <div className="bg-amber-500/10 text-amber-400 p-2 rounded-xl border border-amber-500/20 shadow-md">
-                <Award className="h-4.5 w-4.5" />
-              </div>
-            ) : (
-              <div className="bg-indigo-500/10 text-indigo-400 p-2 rounded-xl border border-indigo-500/20 shadow-md">
-                <User className="h-4.5 w-4.5" />
-              </div>
-            )}
-            <div className="text-left hidden sm:block">
-              <div className="text-[10px] uppercase font-extrabold tracking-wider text-slate-500">
-                Logged In As
-              </div>
-              <div className="text-xs font-bold text-slate-200 max-w-[140px] truncate">
-                {currentUser ? currentUser.name : 'Guest User'}
+        {/* User Profile and Sign Out / Sign In */}
+        {currentUser ? (
+          <div className="flex items-center space-x-4 bg-slate-950/40 border border-slate-800/80 px-4 py-2 rounded-2xl">
+            <div className="flex items-center space-x-2.5">
+              {currentUser.role === 'admin' ? (
+                <div className="bg-amber-500/10 text-amber-400 p-2 rounded-xl border border-amber-500/20 shadow-md">
+                  <Award className="h-4.5 w-4.5" />
+                </div>
+              ) : (
+                <div className="bg-indigo-500/10 text-indigo-400 p-2 rounded-xl border border-indigo-500/20 shadow-md">
+                  <User className="h-4.5 w-4.5" />
+                </div>
+              )}
+              <div className="text-left hidden sm:block">
+                <div className="text-[10px] uppercase font-extrabold tracking-wider text-slate-500">
+                  Logged In As
+                </div>
+                <div className="text-xs font-bold text-slate-200 max-w-[140px] truncate" title={currentUser.name}>
+                  {currentUser.name}
+                </div>
               </div>
             </div>
+            
+            <button
+              onClick={onLogout}
+              className="bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 hover:border-red-500/40 text-red-400 hover:text-red-300 p-2 rounded-xl text-xs font-bold transition duration-200 flex items-center justify-center gap-1.5 shrink-0 shadow-lg shadow-red-500/5 active:scale-95"
+              title="Sign Out"
+            >
+              <LogOut className="h-4.5 w-4.5" />
+              <span className="hidden md:inline">Sign Out</span>
+            </button>
           </div>
-          
+        ) : (
           <button
-            onClick={onLogout}
-            className="bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 hover:border-red-500/40 text-red-400 hover:text-red-300 p-2 rounded-xl text-xs font-bold transition duration-200 flex items-center justify-center gap-1.5 shrink-0 shadow-lg shadow-red-500/5 active:scale-95"
-            title="Sign Out"
+            onClick={() => setActiveTab('login')}
+            className="flex items-center space-x-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-5 py-2.5 rounded-xl text-xs transition duration-200 shadow-lg shadow-indigo-600/10 active:scale-95"
           >
-            <LogOut className="h-4.5 w-4.5" />
-            <span className="hidden md:inline">Sign Out</span>
+            <User className="h-4 w-4" />
+            <span>Sign In</span>
           </button>
-        </div>
+        )}
       </div>
     </header>
   );

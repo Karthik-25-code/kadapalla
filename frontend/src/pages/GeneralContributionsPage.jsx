@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Calendar, User, ArrowRight, FileEdit, RefreshCw } from 'lucide-react';
+import { Search, Calendar, User, ArrowRight, FileEdit, RefreshCw, Lock } from 'lucide-react';
 import api from '../api';
 
-export default function GeneralContributionsPage({ onEditContribution, fetchTrigger }) {
+export default function GeneralContributionsPage({ currentUser, onEditContribution, fetchTrigger }) {
   const [contributions, setContributions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -155,13 +155,20 @@ export default function GeneralContributionsPage({ onEditContribution, fetchTrig
                     </div>
                   </div>
 
-                  <button
-                    onClick={() => onEditContribution(contribution)}
-                    className="flex items-center justify-center space-x-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-4 py-2.5 rounded-xl transition duration-200 shadow-lg shadow-indigo-600/20 active:scale-95"
-                  >
-                    <FileEdit className="h-3.5 w-3.5" />
-                    <span>Request Edit</span>
-                  </button>
+                  {currentUser && (currentUser._id === contribution.lastUpdatedBy?._id || currentUser._id === contribution.lastUpdatedBy || currentUser.role === 'admin') ? (
+                    <button
+                      onClick={() => onEditContribution(contribution)}
+                      className="flex items-center justify-center space-x-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-4 py-2.5 rounded-xl transition duration-200 shadow-lg shadow-indigo-600/20 active:scale-95"
+                    >
+                      <FileEdit className="h-3.5 w-3.5" />
+                      <span>Request Edit</span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center space-x-1.5 bg-slate-950 border border-slate-850 px-3 py-2.5 rounded-xl text-slate-500">
+                      <Lock className="h-3.5 w-3.5 text-slate-650" />
+                      <span className="font-semibold">Read Only (Owner Only)</span>
+                    </div>
+                  )}
                 </div>
               </div>
             );
